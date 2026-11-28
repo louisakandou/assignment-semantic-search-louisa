@@ -84,4 +84,32 @@ Retrieval: 7 dari 7 query yang memiliki FAQ harapan menempatkan FAQ yang benar d
 
 **B. Selisih rank 1 dan rank 2 menunjukkan seberapa yakin hasil retrieval.** Pada query 1–5, selisihnya besar (0.14–0.43), sehingga ada satu FAQ yang jelas paling cocok. Pada query 7, ketiga hasil hampir sama jauhnya (selisih 0.013), artinya tidak ada FAQ yang benar-benar cocok, dan FAISS hanya mengembalikan 3 hasil karena selalu diminta top_k = 3. Selisih ini bisa menjadi sinyal tambahan selain distance.
 
-**C. Kasus borderline: retrieval benar, tetapi jawaban menggeser pertanyaan.** Pada query 6, FAQ yang paling relevan (pembelian grosir untuk reseller) memang terambil. Namun FAQ itu tidak menjawab "bisakah saya menjadi reseller". LLM tidak mengarang fakta baru, tetapi menjawab topik terdekat tanpa menyebutkan bahwa informasi program reseller tidak tersedia. Pelanggan
+**C. Kasus borderline: retrieval benar, tetapi jawaban menggeser pertanyaan.** Pada query 6, FAQ yang paling relevan (pembelian grosir untuk reseller) memang terambil. Namun FAQ itu tidak menjawab "bisakah saya menjadi reseller". LLM tidak mengarang fakta baru, tetapi menjawab topik terdekat tanpa menyebutkan bahwa informasi program reseller tidak tersedia. Pelanggan bisa salah mengira bahwa itulah cara menjadi reseller.
+
+**D. Konsistensi dan halusinasi ringan.** Query 8 dijalankan dua kali dengan jawaban berbeda. Run 1 sesuai FAQ ("chatbot aktif 24 jam, agen manusia pada jam operasional"). Run 2 menyatakan "saat ini Anda sedang berinteraksi dengan chatbot", sebuah kesimpulan yang tidak tertulis di FAQ. Ini halusinasi ringan berupa inferensi di luar context. Perbedaan dua run terjadi karena temperature 0.2 masih memberi ruang variasi dalam pemilihan kata; temperature rendah membuat jawaban lebih konsisten, tetapi tidak menjamin jawaban selalu identik.
+
+## 5. Keterbatasan yang Ditemukan
+- FAISS selalu mengembalikan top_k hasil walaupun tidak relevan (query 7). Penanganannya saat ini hanya lewat instruksi prompt.
+- Belum ada threshold distance untuk menolak pertanyaan di luar FAQ sebelum memanggil LLM.
+- Pertanyaan yang hanya terjawab sebagian (query 6) belum ditangani secara eksplisit.
+- Jawaban untuk pertanyaan yang sama bisa berbeda antar-run (query 8).
+- Ketersediaan Gemini API: generation `gemini-3.1-flash-lite` mengalami 503 UNAVAILABLE berulang pada 25–28 Nov, sementara embedding tetap normal.
+
+### Rekomendasi
+- Tambahkan threshold distance, dikalibrasi dengan lebih banyak query uji.
+- Tambahkan instruksi prompt: jika Context hanya menjawab sebagian, sebutkan bagian yang tidak tersedia, dan jangan menarik kesimpulan yang tidak tertulis di Context.
+- Turunkan temperature mendekati 0 untuk konsistensi yang lebih tinggi.
+- Tambahkan retry dengan jeda atau model cadangan saat terjadi 503.
+
+## 6. Cara Menjalankan
+
+1. Clone repository dan masuk ke foldernya.
+2. Buat dan aktifkan virtual environment:
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate        # Windows: venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+3. Salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY` dengan API key Anda.
+4. Buka `notebook/starter_notebook_semantic_search.ipynb` di VS Code atau Jupyter, pilih kernel dari `venv`.
+5. Jalankan semua cell dari atas ke bawah.
